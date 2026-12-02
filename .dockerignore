@@ -1,0 +1,16 @@
+.git
+.github
+.env
+.gitignore
+.gitleaksignore
+gitleaks.json
+tests
+infra
+k8s
+corrections
+tp5-resultats
+tp5.ps1
+*.md
+__pycache__
+*.pyc
+cantine.db

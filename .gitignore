@@ -5,3 +5,5 @@ __pycache__/
 .venv/
 .env
 gitleaks.json
+tp5-resultats/
+tp5.ps1
