@@ -6,3 +6,5 @@
 322a1b1c8da6de51dfb7f2a6929ea226f9e6ae5c:Dockerfile:generic-api-key:2
 # revoque le 2026-12-01
 322a1b1c8da6de51dfb7f2a6929ea226f9e6ae5c:infra/main.tf:generic-api-key:70
+# faux secret genere pour la preuve du TP 4 (branche tp4-preuve-secret, PR #2 fermee), jamais valide - 2026-12-02
+21531ae15f439bfaf46b4d1a8f620d1849ff444b:app/config_preuve.py:generic-api-key:2
