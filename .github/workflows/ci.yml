@@ -16,6 +16,7 @@ env:
   GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
   SEMGREP_IMAGE: semgrep/semgrep:1.185.0@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d
   TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+  COSIGN_IMAGE: ghcr.io/sigstore/cosign/cosign:v3.1.4@sha256:0f06154836d2de34f887a5c273506d52ca43edaa1d9e53e6510fa78a48f69c2d
 
 jobs:
   tests:
@@ -80,3 +81,64 @@ jobs:
           "$TRIVY_IMAGE" fs --scanners vuln
           --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1
           /src/app
+
+  # TP 5 : publier et signer l'image, seulement sur main et si tout est vert.
+  image:
+    needs: [tests, secrets, sast, sca]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # pousser sur GHCR
+      id-token: write # jeton OIDC pour la signature keyless
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Nom de l'image (GHCR n'accepte que des minuscules)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/cantine" >> "$GITHUB_ENV"
+
+      - name: Construire
+        run: docker build -t "$IMAGE:$GITHUB_SHA" .
+
+      - name: Trivy sur l'image (echec sur CRITICAL)
+        run: >-
+          docker run --rm
+          -v /var/run/docker.sock:/var/run/docker.sock
+          "$TRIVY_IMAGE" image --severity CRITICAL --exit-code 1
+          "$IMAGE:$GITHUB_SHA"
+
+      - name: SBOM CycloneDX
+        run: |
+          mkdir -p "$RUNNER_TEMP/sbom"
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$RUNNER_TEMP/sbom:/out" \
+            "$TRIVY_IMAGE" image --format cyclonedx --output /out/sbom.cdx.json \
+            "$IMAGE:$GITHUB_SHA"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: ${{ runner.temp }}/sbom/sbom.cdx.json
+
+      - name: Connexion a GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # secret limite a cette etape
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Pousser et recuperer l'empreinte
+        run: |
+          docker push "$IMAGE:$GITHUB_SHA"
+          REF=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")
+          echo "IMAGE_REF=$REF" >> "$GITHUB_ENV"
+          echo "Image publiee : \`$REF\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Signer par empreinte avec cosign (keyless)
+        run: >-
+          docker run --rm
+          --user "$(id -u):$(id -g)" -e HOME=/tmp
+          -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          -e DOCKER_CONFIG=/docker -v "$HOME/.docker:/docker:ro"
+          "$COSIGN_IMAGE" sign --yes "$IMAGE_REF"
