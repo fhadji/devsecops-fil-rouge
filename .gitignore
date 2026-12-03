@@ -6,6 +6,6 @@ __pycache__/
 .env
 gitleaks.json
 tp5-resultats/
-tp5.ps1
 tp6-resultats/
-tp6.ps1
+/tp5.ps1
+/tp6.ps1

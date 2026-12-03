@@ -14,3 +14,6 @@ tp5.ps1
 __pycache__
 *.pyc
 cantine.db
+docs
+scripts
+tp6-resultats

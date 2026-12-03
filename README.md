@@ -1,3 +1,11 @@
+> **Fork de fhadji · avancement**
+>
+> | TP 1 | TP 2 | TP 3 | TP 4 | TP 5 | Atelier | TP 6 |
+> | --- | --- | --- | --- | --- | --- | --- |
+> | Fait | Fait | Fait | Fait | Fait | À faire | Fait |
+>
+> Le détail de chaque TP (constat, corrections, résultats, preuves) est dans [`docs/`](docs/README.md). L'énoncé du formateur suit, inchangé.
+
 # Cantine · projet fil rouge du cours DevSecOps
 
 Cantine est une petite API Flask qui sert les menus d'une cantine scolaire. Elle est livrée avec tout ce qui la fabrique et la déploie : un Dockerfile, un workflow GitHub Actions, du Terraform pour AWS et un manifeste Kubernetes.
