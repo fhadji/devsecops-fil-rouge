@@ -2,7 +2,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: cantine
-  namespace: default
+  namespace: cantine
+  labels:
+    app: cantine
 spec:
   replicas: 1
   selector:
@@ -13,9 +15,20 @@ spec:
       labels:
         app: cantine
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: cantine
-          image: docker.io/moncompte/cantine:latest
+          # Image referencee par son empreinte : celle signee par le workflow (TP 5)
+          image: ghcr.io/fhadji/cantine@sha256:2cfeb1173977a74f9133e6f3aa668eb34267d68c36f6dbb6fcc0ce82bb33e6d1
+          command: ["python", "/app/app/app.py"]
+          workingDir: /data
           ports:
             - containerPort: 5000
           env:
@@ -25,13 +38,37 @@ spec:
                   name: cantine-secrets
                   key: PAYMENT_API_KEY
           securityContext:
-            privileged: true
-            runAsUser: 0
-            allowPrivilegeEscalation: true
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 20
           volumeMounts:
-            - name: hote
-              mountPath: /hote
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
       volumes:
-        - name: hote
-          hostPath:
-            path: /
+        - name: data
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
